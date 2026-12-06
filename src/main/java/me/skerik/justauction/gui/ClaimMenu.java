@@ -40,6 +40,7 @@ public final class ClaimMenu extends Menu {
                 return;
             }
             ctx.scheduler.runForEntity(player, () -> {
+                if (!openAfter && !isViewing()) return;
                 render(list);
                 if (openAfter) player.openInventory(inventory);
             }, null);

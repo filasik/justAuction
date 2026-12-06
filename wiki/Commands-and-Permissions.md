@@ -7,15 +7,15 @@ The main command is `/ja`. The aliases `/auction` and `/ah` are set under `comma
 | Command | What it does | Permission |
 | :--- | :--- | :--- |
 | `/ja` | Open the auction house | `justauction.use` |
-| `/ja sell <price>` | List the item in your main hand at a fixed price | `justauction.sell` |
-| `/ja auction <start> [buyout]` | Start a timed auction for the item in your hand, with an optional buyout price | `justauction.sell` **and** `justauction.auction` |
+| `/ja sell [price]` | List the item in your main hand at a fixed price (omit `price` to open the Sell Dialog when `gui.dialogs: true`) | `justauction.sell` |
+| `/ja auction [start] [buyout]` | Start a timed auction for the item in your hand, with an optional buyout price (omit prices to open the Auction Dialog when `gui.dialogs: true`) | `justauction.sell` **and** `justauction.auction` |
 | `/ja bid <id> <amount>` | Bid on an auction. The id is shown in the item's lore. | `justauction.use` |
 | `/ja buyout <id>` | Buy an auction out at its buyout price | `justauction.use` |
 | `/ja mylistings` | View your active listings and cancel them | `justauction.use` |
 | `/ja claim` | Put all your waiting items straight into your inventory | `justauction.use` |
 | `/ja claims` | Open the claim menu to collect items one by one | `justauction.use` |
-| `/ja search <text>` | Open the market filtered by item name, material or enchantment | `justauction.use` |
-| `/ja history` | Your last 10 sales and purchases | `justauction.use` |
+| `/ja search <text>` | Open the market filtered by item name, material, enchantment or container contents | `justauction.use` |
+| `/ja history` | Open your paginated sales and purchases GUI | `justauction.use` |
 | `/ja reload` | Reload `config.yml` and messages | `justauction.admin` |
 | `/ja admin remove <id>` | Remove any active listing. The item goes to the owner's claims and the top bidder of an auction is refunded. | `justauction.admin` |
 
@@ -44,6 +44,7 @@ Values are rounded to two decimals. Negative numbers and anything else are rejec
 | `justauction.admin` | op | `/ja reload`, `/ja admin remove`, update notices on join |
 | `justauction.limit.<n>` | none | Maximum number of simultaneous listings |
 | `justauction.bypass.limit` | false | No listing limit |
+| `justauction.bypass.creative` | false | Allow listing items while in Creative mode |
 
 ### Listing limits
 

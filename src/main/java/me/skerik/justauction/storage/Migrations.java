@@ -77,7 +77,20 @@ public final class Migrations {
                       amount BIGINT NOT NULL,
                       listing_id BIGINT NOT NULL,
                       created_at BIGINT NOT NULL
-                    )"""));
+                    )"""),
+            // v3 (1.2.0): item snapshot in transaction history and offline join notices
+            List.of(
+                    "ALTER TABLE ja_transactions ADD COLUMN item {BLOB} NULL",
+                    """
+                    CREATE TABLE ja_notices (
+                      id {ID},
+                      player VARCHAR(36) NOT NULL,
+                      kind VARCHAR(16) NOT NULL,
+                      amount BIGINT NOT NULL,
+                      listing_id BIGINT NOT NULL,
+                      created_at BIGINT NOT NULL
+                    )""",
+                    "CREATE INDEX ja_notices_player ON ja_notices (player, created_at)"));
 
     public static int latestVersion() {
         return VERSIONS.size();

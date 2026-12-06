@@ -61,4 +61,14 @@ class MoneyTest {
         assertEquals(12.34, Money.toDouble(1234));
         assertEquals(0.01, Money.toDouble(1));
     }
+
+    @Test
+    void toInputRoundTripsCleanly() {
+        assertEquals("105", Money.toInput(10_500));
+        assertEquals("105.5", Money.toInput(10_550));
+        assertEquals("0.01", Money.toInput(1));
+        assertEquals(10_500, Money.parse(Money.toInput(10_500)));
+        assertEquals(10_550, Money.parse(Money.toInput(10_550)));
+        assertEquals(1, Money.parse(Money.toInput(1)));
+    }
 }

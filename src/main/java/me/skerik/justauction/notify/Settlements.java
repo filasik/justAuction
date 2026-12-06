@@ -5,6 +5,7 @@ import me.skerik.justauction.config.Messages;
 import me.skerik.justauction.model.Claim;
 import me.skerik.justauction.model.ClaimReason;
 import me.skerik.justauction.model.Listing;
+import me.skerik.justauction.model.NoticeKind;
 import me.skerik.justauction.service.Results.BuyResult;
 import me.skerik.justauction.util.ItemCodec;
 import me.skerik.justauction.util.Ui;
@@ -52,12 +53,16 @@ public final class Settlements {
                             ctx.scheduler.runForEntity(winner, () -> winner.sendMessage(m.get("bid.won-to-claim")), null);
                         }
                     });
+                } else {
+                    OfflineNotices.record(ctx, l.bidder(), NoticeKind.AUCTION_WON, price, l.id());
                 }
                 if (seller != null) {
                     ctx.scheduler.runForEntity(seller, () -> {
                         seller.sendMessage(m.get("bid.sold", tags));
                         Ui.success(seller, ctx.settings().sounds());
                     }, null);
+                } else {
+                    OfflineNotices.record(ctx, l.seller(), NoticeKind.SALE, res.sellerReceives(price), l.id());
                 }
                 Broadcaster.won(ctx, l, winnerName, price);
             }

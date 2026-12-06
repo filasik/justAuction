@@ -28,6 +28,7 @@ public final class Stats {
         metrics.addCustomChart(new SimplePie("economy_plugin", () -> economyName));
         metrics.addCustomChart(new SimplePie("auctions_enabled", () -> settings.service().auctionsEnabled() ? "yes" : "no"));
         metrics.addCustomChart(new SimplePie("broadcasts_enabled", () -> settings.broadcast().any() ? "yes" : "no"));
+        metrics.addCustomChart(new SimplePie("dialogs_enabled", () -> settings.dialogs() ? "yes" : "no"));
         return true;
     }
 

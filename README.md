@@ -23,6 +23,9 @@ Fixed-price listings, timed auctions with bidding, a clean GUI, and sales that c
 ## Highlights
 
 - **Auctions.** Timed auctions with bids, optional buyout and anti-sniping, next to fixed-price listings.
+- **Container preview & deep search.** Right-click Shulker Boxes and Bundles to inspect their contents safely before buying (including nested containers); search matches items inside containers too.
+- **Paginated history & offline summary.** Browse your full trade history with real item snapshots in a GUI, and get a compact join summary of offline sales, won auctions and outbids.
+- **Optional Paper Dialog UI.** Classic chest menus by default, or enable `gui.dialogs: true` for Paper's native Dialog screens (in-GUI search, custom bids, and selling with an amount slider).
 - **Dupe-proof by design.** Every sale goes through one guarded state machine; two buyers can never both win.
 - **Never blocks the server.** All database work is asynchronous.
 - **Crash-safe.** Interrupted purchases are recovered on the next start; failed payments are refunded.
@@ -32,10 +35,20 @@ Fixed-price listings, timed auctions with bidding, a clean GUI, and sales that c
 - **Optional public announcements.** Tell the whole server about new listings, sales and auction results (off by default).
 - **For developers.** Cancellable API events and PlaceholderAPI placeholders.
 
+## Screenshots
+
+| Auction House GUI | Shulker & Nested Bundle Preview |
+|---|---|
+| ![Auction House GUI](assets/screenshots/browse-gui.png) | ![Shulker Box and Nested Bundle Preview](assets/screenshots/shulker-preview.png) |
+
+| Paper Sell Dialog with Amount Slider (`gui.dialogs: true`) | Listing Confirmation & Broadcast |
+|---|---|
+| ![Paper Sell Dialog with Amount Slider](assets/screenshots/sell-dialog-slider.png) | ![Listing Confirmation and Broadcast](assets/screenshots/chat-broadcast.png) |
+
 ## Quick start
 
 1. Install **Vault** (or VaultUnlocked) and an economy plugin.
-2. Put `JustAuction-1.1.0.jar` in `plugins/` and start the server.
+2. Put `JustAuction-1.2.0.jar` in `plugins/` and start the server.
 3. Hold an item and run `/ja sell 500`. Everyone else opens the market with `/ja`.
 
 > The first start downloads the database drivers from Maven Central, so it needs internet once.
@@ -57,14 +70,14 @@ CMI's own economy only reaches Vault through CMI's Vault bridge (CMI Injector). 
 | Command | What it does | Permission |
 |---|---|---|
 | `/ja` | Open the auction house | `justauction.use` |
-| `/ja sell <price>` | List the item in your hand (`1500`, `12.5`, `2k`, `1.5m`) | `justauction.sell` |
-| `/ja auction <start> [buyout]` | Start a timed auction | `justauction.auction` |
+| `/ja sell [price]` | List the item in your hand (`1500`, `12.5`, `2k`, `1.5m`); omits price to open the Sell Dialog when `gui.dialogs: true` | `justauction.sell` |
+| `/ja auction [start] [buyout]` | Start a timed auction; omits prices to open the Auction Dialog when `gui.dialogs: true` | `justauction.auction` |
 | `/ja bid <id> <amount>` | Bid on an auction (the id is shown in the item lore) | `justauction.use` |
 | `/ja buyout <id>` | Buy an auction out at once | `justauction.use` |
 | `/ja mylistings` | View and cancel your listings | `justauction.use` |
 | `/ja claim` | Collect expired, cancelled and undelivered items | `justauction.use` |
-| `/ja search <text>` | Filter by name, material or enchantment | `justauction.use` |
-| `/ja history` | Your last sales and purchases | `justauction.use` |
+| `/ja search <text>` | Filter by name, material, enchantment or container contents | `justauction.use` |
+| `/ja history` | Open your paginated sales and purchases GUI | `justauction.use` |
 | `/ja reload` | Reload configuration and messages | `justauction.admin` |
 | `/ja admin remove <id>` | Remove a listing (item goes to the owner's claims) | `justauction.admin` |
 
@@ -79,10 +92,13 @@ CMI's own economy only reaches Vault through CMI's Vault bridge (CMI Injector). 
 | `justauction.admin` | op | Reload, remove listings, update notices |
 | `justauction.limit.<n>` | — | Max simultaneous listings (highest wins) |
 | `justauction.bypass.limit` | — | Ignore the listing limit |
+| `justauction.bypass.creative` | — | Allow listing items while in Creative mode |
 
 ## Configuration
 
 ```yaml
+gui:
+  dialogs: false                # true = enable Paper native Dialogs (search, custom bid, sell with amount slider)
 listing:
   duration-hours: 48
   min-price: 1.00
@@ -90,10 +106,15 @@ listing:
   sales-fee-percent: 5          # removed from the economy
   listing-fee: 0
   claim-retention-days: 7       # unclaimed items are deleted afterwards (0 = keep)
+  history-retention-days: 0     # completed trades in /ja history (0 = keep forever)
+  allow-creative: false         # block listing items in Creative mode
   default-max-listings: 5
   blacklist:
     materials: [BEDROCK, BARRIER, SPAWNER]
     check-container-contents: true   # shulker boxes and bundles too
+notifications:
+  join-summary: true            # compact offline sales / wins / outbids summary on join
+  notice-retention-days: 30
 storage:
   type: sqlite                  # or mariadb
 ```
@@ -171,6 +192,10 @@ Reserving is a single guarded database update, so a second buyer is turned away 
 ./gradlew build         # JDK 25, runs the unit tests, jar in build/libs
 ./gradlew runServer     # local Paper with a fake in-memory economy
 ```
+
+## Support the project
+
+The plugin is free. If you like it, you can contribute voluntarily (no in-game perks): [donate via PayPal](https://www.paypal.com/donate/?hosted_button_id=94D2D46EHKU5S).
 
 ## License
 

@@ -13,6 +13,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import me.skerik.justauction.model.ClaimReason;
+import me.skerik.justauction.model.HistoryFilter;
+import me.skerik.justauction.model.ListingFilter;
 import me.skerik.justauction.model.Sort;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
@@ -57,6 +59,8 @@ class MessagesTest {
             YamlConfiguration y = load(locale);
             for (Sort s : Sort.values()) assertTrue(y.contains("gui.sort." + s.name()), s.name());
             for (ClaimReason r : ClaimReason.values()) assertTrue(y.contains("gui.reason." + r.name()), r.name());
+            for (ListingFilter f : ListingFilter.values()) assertTrue(y.contains("gui.filter." + f.name()), f.name());
+            for (HistoryFilter f : HistoryFilter.values()) assertTrue(y.contains("gui.history-filter." + f.name()), f.name());
         }
     }
 
@@ -72,6 +76,11 @@ class MessagesTest {
         assertEquals(Set.of("auction", "ah"), Set.copyOf(s.aliases()));
         assertTrue(s.blacklistMaterials().contains("BEDROCK"));
         assertEquals("sqlite", s.storageType());
+        assertEquals(false, s.dialogs());
+        assertEquals(false, s.allowCreative());
+        assertEquals(0, s.historyRetentionDays());
+        assertEquals(true, s.joinSummary());
+        assertEquals(30, s.noticeRetentionDays());
     }
 
     @Test

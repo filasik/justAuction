@@ -5,7 +5,7 @@
 
 # Config format version. Do not change: when you update the plugin, options that are new in the
 # newer version are added to this file automatically (your values stay, a backup is saved first).
-config-version: 3
+config-version: 4
 
 # Language of all player-facing messages: en, cs.
 # The files plugins/JustAuction/messages_<locale>.yml are yours to edit; missing keys fall back to the built-in text.
@@ -14,6 +14,21 @@ locale: en
 # Check GitHub releases for a newer version (async, once at startup and then every 12 hours).
 # Players with justauction.admin are told when they join.
 update-check: true
+
+# User interface style: classic chest GUI only (default), or enhanced with Paper's native Dialogs.
+gui:
+  # false = classic chest menus + chat commands (/ja search, /ja bid, /ja sell, /ja auction)
+  # true  = enable Paper's native Dialog screens for in-GUI search, custom bids and selling from the GUI
+  #         (including amount slider and bare /ja sell or /ja auction).
+  # Off by default: experimental Paper feature; Bedrock clients via Geyser do not support dialogs
+  # (commands always keep working alongside dialogs).
+  dialogs: false
+  # Minimum time between two clicks of the same player in a menu.
+  click-cooldown-ms: 250
+  # How often open menus reload their data from the database (20 ticks = 1 second).
+  refresh-ticks: 100
+  # Click / success / error sounds.
+  sounds: true
 
 command:
   # Extra aliases for /ja. Restart required. Remove an alias if another plugin already owns it.
@@ -65,6 +80,10 @@ listing:
   listing-fee: 0
   # Expired / cancelled / unsold items wait in /ja claim for this many days, then they are deleted. 0 = keep forever.
   claim-retention-days: 7
+  # Completed trades wait in /ja history for this many days, then they are deleted. 0 = keep forever.
+  history-retention-days: 0
+  # Allow players in Creative mode to create listings/auctions. Bypass with justauction.bypass.creative.
+  allow-creative: false
   # Maximum simultaneous listings per player when no justauction.limit.<n> permission applies.
   # Permission example: justauction.limit.20 (the highest value a player has wins).
   default-max-listings: 5
@@ -101,6 +120,13 @@ auction:
   # Anti-sniping: a bid placed in the last N seconds extends the auction so that N seconds remain. 0 = off.
   anti-snipe-seconds: 120
 
+# Offline activity summary shown shortly after a player joins (sales earned, auctions won, outbids).
+notifications:
+  # Show a compact summary of offline market activity ~2 seconds after joining.
+  join-summary: true
+  # Unread offline notices are deleted after this many days. 0 = keep forever.
+  notice-retention-days: 30
+
 # Announce market activity in the chat of all online players. Everything is off by default.
 # Players can opt out with the permission justauction.broadcast.receive (default: everybody).
 # The texts are in messages_<locale>.yml under "broadcast".
@@ -117,11 +143,3 @@ broadcast:
   auction-bid: false
   # An auction ended with a winner (or was bought out).
   auction-won: false
-
-gui:
-  # Minimum time between two clicks of the same player in a menu.
-  click-cooldown-ms: 250
-  # How often open menus reload their data from the database (20 ticks = 1 second).
-  refresh-ticks: 100
-  # Click / success / error sounds.
-  sounds: true

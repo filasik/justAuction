@@ -4,7 +4,9 @@ import java.util.logging.Level;
 import me.skerik.justauction.Context;
 import me.skerik.justauction.config.Messages;
 import me.skerik.justauction.model.Listing;
+import me.skerik.justauction.model.NoticeKind;
 import me.skerik.justauction.notify.Broadcaster;
+import me.skerik.justauction.notify.OfflineNotices;
 import me.skerik.justauction.notify.Settlements;
 import me.skerik.justauction.service.Results.BidResult;
 import me.skerik.justauction.util.ItemCodec;
@@ -90,11 +92,13 @@ public final class Bids {
         if (l == null) return;
         Messages m = ctx.messages();
         TagResolver[] tags = tags(ctx, bidder, res);
-        if (res.previousBidder() != null) {
+        if (res.previousBidder() != null && !res.previousBidder().equals(bidder.getUniqueId())) {
             Player previous = Bukkit.getPlayer(res.previousBidder());
-            if (previous != null && !previous.getUniqueId().equals(bidder.getUniqueId())) {
+            if (previous != null) {
                 ctx.scheduler.runForEntity(previous, () -> previous.sendMessage(m.get("bid.outbid", TagResolver.resolver(tags),
                         Messages.text("old", ctx.economy.format(res.previousBid())))), null);
+            } else {
+                OfflineNotices.record(ctx, res.previousBidder(), NoticeKind.OUTBID, res.previousBid(), l.id());
             }
         }
         if (!res.boughtOut()) {

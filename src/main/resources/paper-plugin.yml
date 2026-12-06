@@ -33,6 +33,9 @@ permissions:
   justauction.bypass.limit:
     description: Ignore the per-player listing limit
     default: false
+  justauction.bypass.creative:
+    description: Allow listing items while in Creative mode
+    default: false
   justauction.admin:
     description: Reload, remove listings, update notifications
     default: op

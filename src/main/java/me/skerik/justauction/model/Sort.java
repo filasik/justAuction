@@ -3,8 +3,8 @@ package me.skerik.justauction.model;
 public enum Sort {
     NEWEST("created_at DESC, id DESC"),
     ENDING_SOON("expires_at ASC, id ASC"),
-    PRICE_ASC("price ASC, id ASC"),
-    PRICE_DESC("price DESC, id DESC");
+    PRICE_ASC("COALESCE(bid, price) ASC, id ASC"),
+    PRICE_DESC("COALESCE(bid, price) DESC, id DESC");
 
     private final String orderBy;
 

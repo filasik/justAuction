@@ -6,8 +6,11 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import me.skerik.justauction.model.Claim;
 import me.skerik.justauction.model.ClaimReason;
+import me.skerik.justauction.model.HistoryFilter;
 import me.skerik.justauction.model.Listing;
 import me.skerik.justauction.model.ListingKind;
+import me.skerik.justauction.model.Notice;
+import me.skerik.justauction.model.NoticeKind;
 import me.skerik.justauction.model.Page;
 import me.skerik.justauction.model.Refund;
 import me.skerik.justauction.model.Sort;
@@ -59,9 +62,15 @@ public interface ListingStore {
 
     CompletableFuture<Optional<Listing>> get(long id);
 
-    /** Browse: ACTIVE and not expired, optionally restricted by search words and/or seller. */
-    CompletableFuture<Page<Listing>> browse(@Nullable String search, @Nullable UUID seller, Sort sort,
-                                            long now, int offset, int limit);
+    /** Browse: ACTIVE and not expired, optionally restricted by search words, seller and/or listing kind. */
+    CompletableFuture<Page<Listing>> browse(@Nullable String search, @Nullable UUID seller,
+                                            @Nullable ListingKind kind, Sort sort, long now, int offset, int limit);
+
+    /** Browse across both fixed-price listings and auctions. */
+    default CompletableFuture<Page<Listing>> browse(@Nullable String search, @Nullable UUID seller, Sort sort,
+                                                    long now, int offset, int limit) {
+        return browse(search, seller, null, sort, now, offset, limit);
+    }
 
     /** ACTIVE listings of one seller (for /ja mylistings). */
     CompletableFuture<List<Listing>> activeOf(UUID seller);
@@ -121,4 +130,22 @@ public interface ListingStore {
     CompletableFuture<Integer> purgeClaims(long olderThan);
 
     CompletableFuture<List<Transaction>> history(UUID player, int limit);
+
+    /** Paginated transaction history of a player, optionally filtered to sales or purchases only. */
+    CompletableFuture<Page<Transaction>> historyPage(UUID player, HistoryFilter filter, int offset, int limit);
+
+    /** Deletes transaction rows older than {@code olderThan}. */
+    CompletableFuture<Integer> purgeHistory(long olderThan);
+
+    /** Queues an offline event notice for a player's next login. */
+    CompletableFuture<Void> addNotice(UUID player, NoticeKind kind, long amount, long listingId, long now);
+
+    /** Returns all pending offline notices for a player (oldest first). */
+    CompletableFuture<List<Notice>> listNotices(UUID player);
+
+    /** Deletes pending notices for a player up to and including {@code maxId}. */
+    CompletableFuture<Integer> deleteNoticesUpTo(UUID player, long maxId);
+
+    /** Deletes unread notices older than {@code olderThan}. */
+    CompletableFuture<Integer> purgeNotices(long olderThan);
 }

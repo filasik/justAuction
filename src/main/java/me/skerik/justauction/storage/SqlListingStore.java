@@ -13,9 +13,12 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import me.skerik.justauction.model.Claim;
 import me.skerik.justauction.model.ClaimReason;
+import me.skerik.justauction.model.HistoryFilter;
 import me.skerik.justauction.model.Listing;
 import me.skerik.justauction.model.ListingKind;
 import me.skerik.justauction.model.ListingStatus;
+import me.skerik.justauction.model.Notice;
+import me.skerik.justauction.model.NoticeKind;
 import me.skerik.justauction.model.Page;
 import me.skerik.justauction.model.Refund;
 import me.skerik.justauction.model.Sort;
@@ -76,7 +79,8 @@ public final class SqlListingStore implements ListingStore {
     }
 
     @Override
-    public CompletableFuture<Page<Listing>> browse(@Nullable String search, @Nullable UUID seller, Sort sort,
+    public CompletableFuture<Page<Listing>> browse(@Nullable String search, @Nullable UUID seller,
+                                                   @Nullable ListingKind kind, Sort sort,
                                                    long now, int offset, int limit) {
         return db.supply(c -> {
             StringBuilder where = new StringBuilder(" WHERE status = 'ACTIVE' AND expires_at > ?");
@@ -85,6 +89,10 @@ public final class SqlListingStore implements ListingStore {
             if (seller != null) {
                 where.append(" AND seller = ?");
                 args.add(seller.toString());
+            }
+            if (kind != null) {
+                where.append(" AND kind = ?");
+                args.add(kind.name());
             }
             if (search != null && !search.isBlank()) {
                 for (String word : search.toLowerCase(Locale.ROOT).strip().split("\\s+")) {
@@ -182,8 +190,8 @@ public final class SqlListingStore implements ListingStore {
                 if (ps.executeUpdate() != 1) return Optional.<Long>empty();
             }
             try (PreparedStatement ps = tx.prepareStatement("INSERT INTO ja_transactions (listing_id, seller, "
-                    + "seller_name, buyer, buyer_name, material, amount, price, fee, created_at) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                    + "seller_name, buyer, buyer_name, material, amount, price, fee, created_at, item) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                 ps.setLong(1, id);
                 ps.setString(2, l.seller().toString());
                 ps.setString(3, l.sellerName());
@@ -194,6 +202,7 @@ public final class SqlListingStore implements ListingStore {
                 ps.setLong(8, l.finalPrice());
                 ps.setLong(9, fee);
                 ps.setLong(10, now);
+                ps.setBytes(11, l.item());
                 ps.executeUpdate();
             }
             return Optional.of(insertClaim(tx, buyer, l.item(), l.material(), l.amount(), ClaimReason.PURCHASE, now));
@@ -429,25 +438,109 @@ public final class SqlListingStore implements ListingStore {
         });
     }
 
+    private static final String TX_COLUMNS =
+            "id, listing_id, seller, seller_name, buyer, buyer_name, material, amount, price, fee, created_at, item";
+
     @Override
     public CompletableFuture<List<Transaction>> history(UUID player, int limit) {
+        return historyPage(player, HistoryFilter.ALL, 0, limit).thenApply(Page::items);
+    }
+
+    @Override
+    public CompletableFuture<Page<Transaction>> historyPage(UUID player, HistoryFilter filter, int offset, int limit) {
         return db.supply(c -> {
+            String where = switch (filter) {
+                case ALL -> " WHERE seller = ? OR buyer = ?";
+                case SOLD -> " WHERE seller = ?";
+                case BOUGHT -> " WHERE buyer = ?";
+            };
+            String uid = player.toString();
+            List<Object> args = filter == HistoryFilter.ALL ? List.of(uid, uid) : List.of(uid);
+            int total;
+            try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM ja_transactions" + where)) {
+                bind(ps, args);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    total = rs.getInt(1);
+                }
+            }
             List<Transaction> out = new ArrayList<>();
-            try (PreparedStatement ps = c.prepareStatement("SELECT id, listing_id, seller, seller_name, buyer, buyer_name, "
-                    + "material, amount, price, fee, created_at FROM ja_transactions WHERE seller = ? OR buyer = ? "
-                    + "ORDER BY created_at DESC, id DESC LIMIT ?")) {
+            try (PreparedStatement ps = c.prepareStatement("SELECT " + TX_COLUMNS + " FROM ja_transactions" + where
+                    + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?")) {
+                List<Object> all = new ArrayList<>(args);
+                all.add(limit);
+                all.add(offset);
+                bind(ps, all);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) out.add(mapTransaction(rs));
+                }
+            }
+            return new Page<>(out, total);
+        });
+    }
+
+    @Override
+    public CompletableFuture<Integer> purgeHistory(long olderThan) {
+        return db.supply(c -> {
+            try (PreparedStatement ps = c.prepareStatement("DELETE FROM ja_transactions WHERE created_at < ?")) {
+                ps.setLong(1, olderThan);
+                return ps.executeUpdate();
+            }
+        });
+    }
+
+    @Override
+    public CompletableFuture<Void> addNotice(UUID player, NoticeKind kind, long amount, long listingId, long now) {
+        return db.supply(c -> {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "INSERT INTO ja_notices (player, kind, amount, listing_id, created_at) VALUES (?, ?, ?, ?, ?)")) {
                 ps.setString(1, player.toString());
-                ps.setString(2, player.toString());
-                ps.setInt(3, limit);
+                ps.setString(2, kind.name());
+                ps.setLong(3, amount);
+                ps.setLong(4, listingId);
+                ps.setLong(5, now);
+                ps.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    @Override
+    public CompletableFuture<List<Notice>> listNotices(UUID player) {
+        return db.supply(c -> {
+            List<Notice> out = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement("SELECT id, player, kind, amount, listing_id, created_at "
+                    + "FROM ja_notices WHERE player = ? ORDER BY id ASC")) {
+                ps.setString(1, player.toString());
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        out.add(new Transaction(rs.getLong(1), rs.getLong(2), UUID.fromString(rs.getString(3)),
-                                rs.getString(4), UUID.fromString(rs.getString(5)), rs.getString(6), rs.getString(7),
-                                rs.getInt(8), rs.getLong(9), rs.getLong(10), rs.getLong(11)));
+                        out.add(new Notice(rs.getLong(1), UUID.fromString(rs.getString(2)),
+                                NoticeKind.valueOf(rs.getString(3)), rs.getLong(4), rs.getLong(5), rs.getLong(6)));
                     }
                 }
             }
             return out;
+        });
+    }
+
+    @Override
+    public CompletableFuture<Integer> deleteNoticesUpTo(UUID player, long maxId) {
+        return db.supply(c -> {
+            try (PreparedStatement ps = c.prepareStatement("DELETE FROM ja_notices WHERE player = ? AND id <= ?")) {
+                ps.setString(1, player.toString());
+                ps.setLong(2, maxId);
+                return ps.executeUpdate();
+            }
+        });
+    }
+
+    @Override
+    public CompletableFuture<Integer> purgeNotices(long olderThan) {
+        return db.supply(c -> {
+            try (PreparedStatement ps = c.prepareStatement("DELETE FROM ja_notices WHERE created_at < ?")) {
+                ps.setLong(1, olderThan);
+                return ps.executeUpdate();
+            }
         });
     }
 
@@ -514,6 +607,12 @@ public final class SqlListingStore implements ListingStore {
     private static Claim mapClaim(ResultSet rs) throws SQLException {
         return new Claim(rs.getLong(1), UUID.fromString(rs.getString(2)), rs.getBytes(3), rs.getString(4),
                 rs.getInt(5), ClaimReason.valueOf(rs.getString(6)), rs.getLong(7));
+    }
+
+    private static Transaction mapTransaction(ResultSet rs) throws SQLException {
+        return new Transaction(rs.getLong(1), rs.getLong(2), UUID.fromString(rs.getString(3)),
+                rs.getString(4), UUID.fromString(rs.getString(5)), rs.getString(6), rs.getString(7),
+                rs.getInt(8), rs.getLong(9), rs.getLong(10), rs.getLong(11), rs.getBytes(12));
     }
 
     private static void bind(PreparedStatement ps, List<Object> args) throws SQLException {

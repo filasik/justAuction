@@ -17,6 +17,8 @@ broadcast:
 - Players can opt out: negate `justauction.broadcast.receive` for them (it is granted to everyone by default). For example, `/lp user Steve permission set justauction.broadcast.receive false`.
 - Changes apply with `/ja reload`.
 
+![Listing Confirmation and Broadcast](https://raw.githubusercontent.com/filasik/justAuction/main/assets/screenshots/chat-broadcast.png)
+
 ## Texts
 
 The texts are in `messages_<locale>.yml` under `broadcast`:

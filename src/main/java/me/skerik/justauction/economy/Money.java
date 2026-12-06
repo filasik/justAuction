@@ -54,4 +54,9 @@ public final class Money {
     public static double toDouble(long minor) {
         return BigDecimal.valueOf(minor, 2).doubleValue();
     }
+
+    /** Plain numeric string accepted by {@link #parse(String)} (e.g. 10500 -> "105", 10550 -> "105.5"). */
+    public static String toInput(long minor) {
+        return BigDecimal.valueOf(minor, 2).stripTrailingZeros().toPlainString();
+    }
 }

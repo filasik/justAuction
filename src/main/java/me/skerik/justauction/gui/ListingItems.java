@@ -2,14 +2,19 @@ package me.skerik.justauction.gui;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import me.skerik.justauction.Context;
 import me.skerik.justauction.config.Messages;
 import me.skerik.justauction.model.Claim;
 import me.skerik.justauction.model.Listing;
+import me.skerik.justauction.model.Transaction;
 import me.skerik.justauction.util.ItemCodec;
 import me.skerik.justauction.util.TimeFormat;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /** Builds the display stacks: the real item with price / seller / time lore appended. */
 final class ListingItems {
@@ -18,15 +23,26 @@ final class ListingItems {
     }
 
     static ItemStack listing(Context ctx, Listing l, String hintKey) {
+        return listing(ctx, l, hintKey, null);
+    }
+
+    static ItemStack listing(Context ctx, Listing l, String hintKey, @Nullable String previewHintKey) {
         Messages m = ctx.messages();
         ItemStack item = ItemCodec.decode(l.item());
         long left = l.expiresAt() - ctx.clock.getAsLong();
-        if (l.isAuction()) return withLore(item, auctionLore(ctx, l, hintKey, left));
-        List<Component> extra = m.list("gui.listing-lore",
-                Messages.text("price", ctx.economy.format(l.price())),
-                Messages.text("seller", l.sellerName()),
-                Messages.text("time", TimeFormat.left(m, left)),
-                Messages.comp("hint", m.get(hintKey)));
+        List<Component> extra;
+        if (l.isAuction()) {
+            extra = auctionLore(ctx, l, hintKey, left);
+        } else {
+            extra = new ArrayList<>(m.list("gui.listing-lore",
+                    Messages.text("price", ctx.economy.format(l.price())),
+                    Messages.text("seller", l.sellerName()),
+                    Messages.text("time", TimeFormat.left(m, left)),
+                    Messages.comp("hint", m.get(hintKey))));
+        }
+        if (previewHintKey != null && ItemCodec.isContainer(item)) {
+            extra.add(m.get(previewHintKey).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE));
+        }
         return withLore(item, extra);
     }
 
@@ -57,6 +73,31 @@ final class ListingItems {
         return withLore(item, m.list("gui.claim-lore",
                 Messages.comp("reason", m.get("gui.reason." + c.reason().name())),
                 Messages.comp("hint", m.get("gui.hint.claim"))));
+    }
+
+    static ItemStack transaction(Context ctx, Transaction tx, UUID viewer, String formattedTime) {
+        Messages m = ctx.messages();
+        boolean sold = tx.seller().equals(viewer);
+        ItemStack item;
+        boolean container = false;
+        if (tx.item() != null) {
+            item = ItemCodec.decode(tx.item());
+            container = ItemCodec.isContainer(item);
+        } else {
+            Material mat = Material.matchMaterial(tx.material());
+            item = new ItemStack(mat != null ? mat : Material.PAPER, Math.max(1, Math.min(64, tx.amount())));
+        }
+        List<Component> extra = new ArrayList<>(m.list(sold ? "gui.history-sold-lore" : "gui.history-bought-lore",
+                Messages.text("time", formattedTime),
+                Messages.text("other", sold ? tx.buyerName() : tx.sellerName()),
+                Messages.text("amount", Integer.toString(tx.amount())),
+                Messages.text("price", ctx.economy.format(tx.price())),
+                Messages.text("earned", ctx.economy.format(tx.price() - tx.fee())),
+                Messages.text("fee", ctx.economy.format(tx.fee()))));
+        if (container) {
+            extra.add(m.get("gui.hint.preview-history").decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE));
+        }
+        return withLore(item, extra);
     }
 
     static ItemStack withLore(ItemStack item, List<Component> extra) {

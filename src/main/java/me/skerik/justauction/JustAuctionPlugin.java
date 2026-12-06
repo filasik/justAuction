@@ -14,6 +14,7 @@ import me.skerik.justauction.config.Settings;
 import me.skerik.justauction.economy.EconomySelector;
 import me.skerik.justauction.gui.MenuListener;
 import me.skerik.justauction.gui.MenuManager;
+import me.skerik.justauction.notify.OfflineNotices;
 import me.skerik.justauction.notify.Settlements;
 import me.skerik.justauction.papi.PapiExpansion;
 import me.skerik.justauction.service.AuctionService;
@@ -162,14 +163,30 @@ public final class JustAuctionPlugin extends JavaPlugin implements Listener {
         timers.add(scheduler.runAsyncTimer(() -> service.recoverStuck(120_000).whenComplete((a, t) -> {
             if (t != null) getLogger().log(Level.WARNING, "Recovery sweep failed", t);
         }), 1200, 1200));
-        // Unclaimed items are deleted after the retention period
+        // Retention purges: unclaimed items, old unread notices, and (if configured) old history rows
         timers.add(scheduler.runAsyncTimer(() -> {
-            int days = settings.claimRetentionDays();
-            if (days <= 0) return;
-            store.purgeClaims(System.currentTimeMillis() - days * 86_400_000L).whenComplete((n, t) -> {
-                if (t != null) getLogger().log(Level.WARNING, "Claim purge failed", t);
-                else if (n > 0) getLogger().info("Deleted " + n + " unclaimed item(s) older than " + days + " days");
-            });
+            long now = System.currentTimeMillis();
+            int claimDays = settings.claimRetentionDays();
+            if (claimDays > 0) {
+                store.purgeClaims(now - claimDays * 86_400_000L).whenComplete((n, t) -> {
+                    if (t != null) getLogger().log(Level.WARNING, "Claim purge failed", t);
+                    else if (n > 0) getLogger().info("Deleted " + n + " unclaimed item(s) older than " + claimDays + " days");
+                });
+            }
+            int noticeDays = settings.noticeRetentionDays();
+            if (noticeDays > 0) {
+                store.purgeNotices(now - noticeDays * 86_400_000L).whenComplete((n, t) -> {
+                    if (t != null) getLogger().log(Level.WARNING, "Notice purge failed", t);
+                    else if (n > 0) getLogger().info("Deleted " + n + " unread offline notice(s) older than " + noticeDays + " days");
+                });
+            }
+            int historyDays = settings.historyRetentionDays();
+            if (historyDays > 0) {
+                store.purgeHistory(now - historyDays * 86_400_000L).whenComplete((n, t) -> {
+                    if (t != null) getLogger().log(Level.WARNING, "History purge failed", t);
+                    else if (n > 0) getLogger().info("Deleted " + n + " history entry(s) older than " + historyDays + " days");
+                });
+            }
         }, 200, 72_000));
         // Open menus reload while (and only while) someone has them open
         timers.add(scheduler.runGlobalTimer(() -> {
@@ -179,20 +196,19 @@ public final class JustAuctionPlugin extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        Context ctx = context;
-        if (ctx == null) return;
+        if (context == null) return;
         Player player = event.getPlayer();
-        ctx.service.store().claimCount(player.getUniqueId()).thenAccept(count -> {
-            if (count > 0) {
-                scheduler.runForEntity(player, () -> player.sendMessage(messages.get("claims.join-notice",
-                        Messages.text("count", Integer.toString(count)))), null);
+        // Delay ~2 seconds so offline market notices and update hints do not vanish under MOTD / join messages
+        scheduler.runLater(() -> {
+            Context ctx = context;
+            if (ctx == null || !player.isOnline()) return;
+            OfflineNotices.deliverOnJoin(ctx, player);
+            UpdateChecker u = updater;
+            if (u != null && u.newerVersion() != null && player.hasPermission("justauction.admin")) {
+                scheduler.runForEntity(player, () -> player.sendMessage(messages.get("update.available",
+                        Messages.text("version", u.newerVersion()), Messages.text("url", String.valueOf(u.url())))), null);
             }
-        });
-        UpdateChecker u = updater;
-        if (u != null && u.newerVersion() != null && player.hasPermission("justauction.admin")) {
-            scheduler.runForEntity(player, () -> player.sendMessage(messages.get("update.available",
-                    Messages.text("version", u.newerVersion()), Messages.text("url", String.valueOf(u.url())))), null);
-        }
+        }, 40L);
     }
 
     /** /ja reload: config.yml values and messages. Storage settings and command aliases need a restart. */

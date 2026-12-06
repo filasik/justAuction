@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0
+
+- New: container preview (`PreviewMenu`) — right-click a Shulker Box or Bundle in the browser / My Listings, or click the displayed item in the Confirm / Bid / History screens to inspect its contents read-only (supports nested containers)
+- New: container contents (shulker boxes and bundles) are indexed in search with deduplicated tokens, so `/ja search` finds items inside containers too
+- New: paginated transaction history GUI (`/ja history` and a button in the browse bar) with All / Sold / Bought filtering and full item snapshots (including enchantments and container preview); older pre-1.2.0 trades display their material icon cleanly
+- New: browse filter for listing type (`All / Fixed price / Auctions`) when auctions are enabled; price sorting now orders auctions by their current top bid (`COALESCE(bid, price)`)
+- New: aggregated offline activity summary ~2 seconds after joining (offline sales earned, auctions won, outbids refunded) with clickable `/ja history` and `/ja claim` links (`notifications.join-summary`, `notifications.notice-retention-days`)
+- New: optional Paper native Dialog UI (`gui.dialogs: false` by default, near the top of `config.yml`) — when enabled, adds in-GUI search, custom bid input, and fixed-price / timed-auction sell dialogs with an amount slider (plus bare `/ja sell` and `/ja auction`)
+- New: Creative mode sell guard (`listing.allow-creative: false` by default, bypass via `justauction.bypass.creative`)
+- New: optional history retention (`listing.history-retention-days`, default `0` = keep forever)
+- Change: database schema upgrades to version 3 automatically (`ja_transactions.item` and `ja_notices`); `config.yml` upgrades to version 4 automatically; browse title now shows the current page (`(page/pages)`)
+
 ## 1.1.0
 
 - New: timed auctions. `/ja auction <start> [buyout]`, bid from the GUI or with `/ja bid <id> <amount>`, `/ja buyout <id>`. Minimum increment, anti-sniping, automatic settlement. New permission `justauction.auction`

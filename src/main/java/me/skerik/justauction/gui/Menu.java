@@ -15,7 +15,9 @@ public abstract class Menu implements InventoryHolder {
 
     protected final Context ctx;
     protected final Player player;
-    protected final Inventory inventory;
+    private final int rows;
+    private Component currentTitle;
+    protected Inventory inventory;
 
     // The inventory needs its holder (this) at creation. It is only handed to a player after the
     // subclass constructor finished, so the half-built state is never observable.
@@ -23,7 +25,26 @@ public abstract class Menu implements InventoryHolder {
     protected Menu(Context ctx, Player player, int rows, Component title) {
         this.ctx = ctx;
         this.player = player;
+        this.rows = rows;
+        this.currentTitle = title;
         this.inventory = Bukkit.createInventory(this, rows * 9, title);
+    }
+
+    /**
+     * Replaces the underlying inventory if the title changed (Paper has no non-deprecated Component title setter).
+     *
+     * @return true when a fresh inventory was created and must be re-opened on the player
+     */
+    protected boolean updateTitle(Component title) {
+        if (title.equals(currentTitle)) return false;
+        currentTitle = title;
+        inventory = Bukkit.createInventory(this, rows * 9, title);
+        return true;
+    }
+
+    /** True while this menu is still the player's currently open top inventory. */
+    protected boolean isViewing() {
+        return player.isOnline() && player.getOpenInventory().getTopInventory().getHolder(false) == this;
     }
 
     @Override

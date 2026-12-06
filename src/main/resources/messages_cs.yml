@@ -16,7 +16,10 @@ time:
   seconds: '{n} s'
 
 sell:
+  usage: '<prefix> <red>Použití: <white>/ja sell <cena></white>'
+  auction-usage: '<prefix> <red>Použití: <white>/ja auction <vyvolávací> [okamžitý nákup]</white>'
   invalid-price: '<prefix> <red>"<input>" není platná cena. Příklad: <white>/ja sell 1500</white>, <white>2.5k</white> nebo <white>1.2m</white>.'
+  creative-blocked: '<prefix> <red>V Creative režimu nemůžeš vystavovat předměty.'
   no-item: '<prefix> <red>Předmět k prodeji drž v hlavní ruce.'
   blacklisted: '<prefix> <red>Tento předmět nelze v aukci prodávat (<material>).'
   success: '<prefix> <green>Nabídnuto <white><amount>x <item></white> za <gold><price></gold> (nabídka č. <id>). Po poplatku <percent> % dostaneš <gold><net></gold>. Visí <white><time></white>.'
@@ -63,7 +66,12 @@ claim:
   no-room: '<prefix> <red>V inventáři není dost místa.'
 
 claims:
-  join-notice: '<prefix> <yellow>Máš <white><count></white> předmětů k vyzvednutí: <white>/ja claim</white>'
+  join-notice: '<prefix> <yellow>Máš <white><count></white> předmětů k vyzvednutí: <click:run_command:''/ja claim''><aqua><underlined>/ja claim</underlined></aqua></click>'
+
+notices:
+  sold: '<prefix> <green>Zatímco jsi byl offline, prodal jsi <white><count></white> předmět(ů) za <gold><earned></gold>. <click:run_command:''/ja history''><aqua><underlined>/ja history</underlined></aqua></click>'
+  won: '<prefix> <green>Vyhrál jsi <white><count></white> aukci/aukce, když jsi byl offline! Vyzvedni přes <click:run_command:''/ja claim''><aqua><underlined>/ja claim</underlined></aqua></click>.'
+  outbid: '<prefix> <yellow>Někdo tě přehodil v <white><count></white> aukci/aukcích, když jsi byl offline (<gold><refunded></gold> vráceno).'
 
 expired:
   notice: '<prefix> <yellow>Počet tvých nabídek, kterým vypršel čas: <count>. Vyzvedni je přes <white>/ja claim</white>.'
@@ -87,12 +95,28 @@ update:
 gui:
   browse:
     title: '<dark_gray>Aukční síň'
+    title-paged: '<dark_gray>Aukční síň (<page>/<pages>)'
   mine:
     title: '<dark_gray>Moje nabídky'
   claims:
     title: '<dark_gray>K vyzvednutí'
   confirm:
     title: '<dark_gray>Potvrzení nákupu'
+  bid:
+    title: '<dark_gray>Přihodit'
+  history:
+    title: '<dark_gray>Historie obchodů (<page>/<pages>)'
+    empty-item: '<gray>Zatím žádné obchody'
+    empty-item-lore:
+      - '<!italic><gray>Dokončené prodeje a nákupy se ukážou tady'
+  preview:
+    title: '<dark_gray>Obsah: <item>'
+    empty-lore:
+      - ''
+      - '<!italic><gray>Tento kontejner je prázdný'
+    info-lore:
+      - ''
+      - '<!italic><gray>Položek uvnitř: <white><count>'
   listing-lore:
     - ''
     - '<!italic><gray>Cena: <gold><price>'
@@ -105,8 +129,17 @@ gui:
     - '<!italic><gray>Důvod: <reason>'
     - ''
     - '<!italic><hint>'
-  bid:
-    title: '<dark_gray>Přihodit'
+  history-sold-lore:
+    - ''
+    - '<!italic><green>PRODÁNO <dark_gray>| <gray><time>'
+    - '<!italic><gray>Kupující: <white><other>'
+    - '<!italic><gray>Cena: <gold><price>'
+    - '<!italic><gray>Dostal jsi: <gold><earned> <dark_gray>(poplatek <fee>)'
+  history-bought-lore:
+    - ''
+    - '<!italic><aqua>KOUPENO <dark_gray>| <gray><time>'
+    - '<!italic><gray>Prodejce: <white><other>'
+    - '<!italic><gray>Zaplaceno: <gold><price>'
   auction-lore:
     - ''
     - '<!italic><gray>Aukce č. <id>  <dark_gray>|  <gray>příhozů: <bids>'
@@ -137,6 +170,10 @@ gui:
     cancel: '<red>Klikni pro zrušení a vrácení'
     claim: '<yellow>Klikni pro vyzvednutí'
     confirm-item: '<gray>Zkontroluj předmět a cenu'
+    preview-browse: '<aqua>Pravý klik: zobrazit obsah'
+    preview-click: '<aqua>Klikni na předmět pro zobrazení obsahu'
+    preview-history: '<aqua>Klikni pro zobrazení obsahu'
+    preview-nested: '<!italic><aqua>Klikni pro zobrazení vnořeného obsahu'
   reason:
     PURCHASE: '<green>Nákup'
     EXPIRED: '<gold>Nabídce vypršel čas'
@@ -148,6 +185,14 @@ gui:
     ENDING_SOON: 'Brzy končí'
     PRICE_ASC: 'Cena: od nejnižší'
     PRICE_DESC: 'Cena: od nejvyšší'
+  filter:
+    ALL: 'Všechny nabídky'
+    FIXED: 'Pevná cena'
+    AUCTION: 'Aukce'
+  history-filter:
+    ALL: 'Všechny obchody'
+    SOLD: 'Prodané'
+    BOUGHT: 'Koupené'
   button:
     prev: '<yellow>Předchozí strana'
     prev-lore: []
@@ -157,6 +202,10 @@ gui:
     sort-lore:
       - '<!italic><gray>Teď: <white><sort>'
       - '<!italic><yellow>Klikni pro změnu'
+    filter: '<gold>Filtr'
+    filter-lore:
+      - '<!italic><gray>Zobrazeno: <white><filter>'
+      - '<!italic><yellow>Klikni pro změnu'
     mine: '<gold>Moje nabídky'
     mine-lore:
       - '<!italic><gray>Zobrazit a zrušit vlastní nabídky'
@@ -164,13 +213,36 @@ gui:
     claims-lore:
       - '<!italic><gray>Čeká: <white><count>'
       - '<!italic><yellow>Klikni pro otevření'
+    history: '<gold>Historie'
+    history-lore:
+      - '<!italic><gray>Tvoje dokončené prodeje a nákupy'
+    history-filter: '<gold>Filtr'
+    history-filter-lore:
+      - '<!italic><gray>Zobrazeno: <white><filter>'
+      - '<!italic><yellow>Klikni pro změnu'
     page: '<white>Strana <page>/<pages> <gray>(nabídek: <total>)'
+    sell: '<green>Prodat předmět v ruce'
+    sell-lore:
+      - '<!italic><gray>Nabídni předmět, který držíš v ruce'
+      - '<!italic><yellow>Levý klik: <white>pevná cena'
+      - '<!italic><yellow>Pravý klik: <white>časovaná aukce'
+    sell-fixed: '<green>Prodat předmět v ruce'
+    sell-fixed-lore:
+      - '<!italic><gray>Nabídni předmět v ruce za pevnou cenu'
+    sell-auction: '<gold>Založit aukci'
+    sell-auction-lore:
+      - '<!italic><gray>Dej předmět v ruce do aukce'
     search: '<gold>Hledání'
     search-lore:
       - '<!italic><gray>Použij <white>/ja search <text></white>'
+    search-dialog-lore:
+      - '<!italic><yellow>Klikni pro hledání'
     search-active: '<red>Hledání: <white><search>'
     search-active-lore:
       - '<!italic><yellow>Klikni pro zrušení hledání'
+    search-active-dialog-lore:
+      - '<!italic><yellow>Levý klik: <white>změnit hledání'
+      - '<!italic><yellow>Pravý klik: <white>zrušit hledání'
     back: '<yellow>Zpět'
     back-lore: []
     confirm: '<green>Koupit'
@@ -185,9 +257,38 @@ gui:
     place-bid-lore:
       - '<!italic><gray>Minimální další příhoz: <gold><next>'
       - '<!italic><gray>Vyšší příhoz: <white>/ja bid <id> <částka>'
+    custom-bid: '<aqua>Vlastní příhoz'
+    custom-bid-lore:
+      - '<!italic><gray>Zadej libovolnou částku od <gold><next></gold>'
     buyout: '<gold>Koupit hned za <buyout>'
     buyout-lore:
       - '<!italic><gray>Aukce okamžitě skončí'
+
+dialog:
+  cancel: 'Zrušit'
+  search:
+    title: '<gold>Hledat v aukční síni'
+    body: '<gray>Hledá podle názvu, materiálu, enchantů i obsahu kontejnerů. Prázdné pole hledání zruší.'
+    input: '<white>Hledaný text'
+    confirm: '<green>Hledat'
+  bid:
+    title: '<gold>Vlastní příhoz'
+    body: '<gray>Aukce č. <id> — minimální příhoz: <gold><next></gold>'
+    buyout-hint: '<gray>Okamžitý nákup: <gold><buyout></gold> (stejný nebo vyšší příhoz aukci ihned koupí)'
+    input: '<white>Tvůj příhoz (např. 500, 2.5k)'
+    confirm: '<green>Přihodit'
+  sell:
+    title: '<gold>Prodat předmět v ruce'
+    body: '<gray>Doba vystavení: <white><time></white> · Poplatek z prodeje: <white><percent> %</white>'
+    amount-input: '<white>Počet kusů'
+    price-input: '<white>Celková cena (např. 500, 2.5k)'
+    confirm: '<green>Vystavit k prodeji'
+  auction:
+    title: '<gold>Založit časovanou aukci'
+    body: '<gray>Trvání: <white><time></white> · Poplatek z prodeje: <white><percent> %</white>'
+    start-input: '<white>Vyvolávací cena (např. 100, 2.5k)'
+    buyout-input: '<white>Okamžitý nákup (nepovinné)'
+    confirm: '<gold>Spustit aukci'
 
 bid:
   success: '<prefix> <green>Máš nejvyšší příhoz na <white><amount>x <item></white>: <gold><bid></gold>. Aukce č. <id> končí za <white><time></white>.'

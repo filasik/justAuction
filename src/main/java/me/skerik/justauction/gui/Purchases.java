@@ -6,6 +6,8 @@ import me.skerik.justauction.config.Messages;
 import me.skerik.justauction.model.Claim;
 import me.skerik.justauction.model.ClaimReason;
 import me.skerik.justauction.model.Listing;
+import me.skerik.justauction.model.NoticeKind;
+import me.skerik.justauction.notify.OfflineNotices;
 import me.skerik.justauction.service.Results.BuyResult;
 import me.skerik.justauction.storage.ListingStore.CancelOutcome;
 import me.skerik.justauction.util.ItemCodec;
@@ -84,7 +86,10 @@ public final class Purchases {
 
     private static void notifySeller(Context ctx, Player buyer, Listing l, BuyResult res) {
         Player seller = Bukkit.getPlayer(l.seller());
-        if (seller == null) return;
+        if (seller == null) {
+            OfflineNotices.record(ctx, l.seller(), NoticeKind.SALE, res.sellerReceives(), l.id());
+            return;
+        }
         Messages m = ctx.messages();
         ctx.scheduler.runForEntity(seller, () -> {
             seller.sendMessage(m.get("sell.sold",

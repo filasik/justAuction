@@ -10,13 +10,20 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import me.skerik.justauction.model.ClaimReason;
+import me.skerik.justauction.model.HistoryFilter;
 import me.skerik.justauction.model.Listing;
+import me.skerik.justauction.model.ListingKind;
 import me.skerik.justauction.model.ListingStatus;
+import me.skerik.justauction.model.Notice;
+import me.skerik.justauction.model.NoticeKind;
+import me.skerik.justauction.model.NoticeSummary;
 import me.skerik.justauction.model.Page;
 import me.skerik.justauction.model.Sort;
+import me.skerik.justauction.model.Transaction;
 import me.skerik.justauction.storage.ListingStore.CancelFailure;
 import me.skerik.justauction.storage.ListingStore.NewListing;
 import me.skerik.justauction.storage.Migrations;
+import me.skerik.justauction.util.ItemCodec;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -194,5 +201,103 @@ class StoreTest {
         env.sql.addClaim(alice, new byte[]{9}, "DIRT", 1, ClaimReason.EXPIRED, NOW + 100).join();
         assertEquals(1, env.sql.purgeClaims(NOW).join());
         assertEquals(1, env.sql.claimCount(alice).join());
+    }
+
+    @Test
+    void browseFiltersByListingKind() {
+        add(alice, "DIAMOND", "diamond", 500, NOW + 1000);
+        env.sql.insert(new NewListing(alice, "n", new byte[]{2}, "EMERALD", 1, "emerald", 300, NOW, NOW + 1000,
+                ListingKind.AUCTION, 1000L), 100).join().orElseThrow();
+        assertEquals(2, env.sql.browse(null, null, null, Sort.NEWEST, NOW, 0, 10).join().total());
+        Page<Listing> fixed = env.sql.browse(null, null, ListingKind.FIXED, Sort.NEWEST, NOW, 0, 10).join();
+        assertEquals(1, fixed.total());
+        assertEquals("DIAMOND", fixed.items().get(0).material());
+        Page<Listing> auctions = env.sql.browse(null, null, ListingKind.AUCTION, Sort.NEWEST, NOW, 0, 10).join();
+        assertEquals(1, auctions.total());
+        assertEquals("EMERALD", auctions.items().get(0).material());
+    }
+
+    @Test
+    void priceSortUsesCurrentBidForAuctions() {
+        add(alice, "FIXED_MID", "a", 300, NOW + 1000);
+        Listing auction = env.sql.insert(new NewListing(alice, "n", new byte[]{2}, "AUCTION_HIGH", 1, "b", 100,
+                NOW, NOW + 1000, ListingKind.AUCTION, null), 100).join().orElseThrow();
+        // Before any bid: starting price 100 comes before fixed 300
+        assertEquals(List.of("AUCTION_HIGH", "FIXED_MID"),
+                env.sql.browse(null, null, null, Sort.PRICE_ASC, NOW, 0, 10).join().items().stream()
+                        .map(Listing::material).toList());
+        // After a bid of 500: auction now sorts above fixed 300
+        assertTrue(env.sql.bid(auction.id(), bob, "bob", 500, 0, NOW, 0, false).join().accepted());
+        assertEquals(List.of("FIXED_MID", "AUCTION_HIGH"),
+                env.sql.browse(null, null, null, Sort.PRICE_ASC, NOW, 0, 10).join().items().stream()
+                        .map(Listing::material).toList());
+        assertEquals(List.of("AUCTION_HIGH", "FIXED_MID"),
+                env.sql.browse(null, null, null, Sort.PRICE_DESC, NOW, 0, 10).join().items().stream()
+                        .map(Listing::material).toList());
+    }
+
+    @Test
+    void historyPageStoresItemSnapshotFiltersAndPurges() {
+        Listing soldByAlice = add(alice, "DIAMOND_SWORD", "sword", 1000, NOW + 1000);
+        env.sql.reserve(soldByAlice.id(), bob, NOW).join();
+        env.sql.complete(soldByAlice.id(), bob, "bob", 50, NOW).join();
+
+        Listing soldByBob = add(bob, "EMERALD", "emerald", 2000, NOW + 1000);
+        env.sql.reserve(soldByBob.id(), alice, NOW + 100).join();
+        env.sql.complete(soldByBob.id(), alice, "alice", 100, NOW + 100).join();
+
+        Page<Transaction> all = env.sql.historyPage(alice, HistoryFilter.ALL, 0, 10).join();
+        assertEquals(2, all.total());
+        assertArrayEquals(soldByBob.item(), all.items().get(0).item());
+        assertArrayEquals(soldByAlice.item(), all.items().get(1).item());
+
+        Page<Transaction> sold = env.sql.historyPage(alice, HistoryFilter.SOLD, 0, 10).join();
+        assertEquals(1, sold.total());
+        assertEquals("DIAMOND_SWORD", sold.items().get(0).material());
+
+        Page<Transaction> bought = env.sql.historyPage(alice, HistoryFilter.BOUGHT, 0, 10).join();
+        assertEquals(1, bought.total());
+        assertEquals("EMERALD", bought.items().get(0).material());
+
+        assertEquals(1, env.sql.purgeHistory(NOW + 50).join());
+        assertEquals(1, env.sql.historyPage(alice, HistoryFilter.ALL, 0, 10).join().total());
+    }
+
+    @Test
+    void offlineNoticesAggregateDeleteUpToAndPurge() {
+        env.sql.addNotice(alice, NoticeKind.SALE, 950, 1, NOW - 100).join();
+        env.sql.addNotice(alice, NoticeKind.SALE, 1900, 2, NOW).join();
+        env.sql.addNotice(alice, NoticeKind.AUCTION_WON, 5000, 3, NOW).join();
+        env.sql.addNotice(alice, NoticeKind.OUTBID, 1200, 4, NOW).join();
+        env.sql.addNotice(bob, NoticeKind.SALE, 500, 5, NOW).join();
+
+        List<Notice> list = env.sql.listNotices(alice).join();
+        assertEquals(4, list.size());
+        NoticeSummary summary = NoticeSummary.aggregate(list);
+        assertFalse(summary.isEmpty());
+        assertEquals(2, summary.salesCount());
+        assertEquals(2850, summary.salesEarned());
+        assertEquals(1, summary.wonCount());
+        assertEquals(1, summary.outbidCount());
+        assertEquals(1200, summary.outbidRefunded());
+
+        // A new notice arrives after listNotices: deleteNoticesUpTo must leave it intact
+        env.sql.addNotice(alice, NoticeKind.SALE, 300, 6, NOW + 10).join();
+        assertEquals(4, env.sql.deleteNoticesUpTo(alice, summary.maxNoticeId()).join());
+        List<Notice> remaining = env.sql.listNotices(alice).join();
+        assertEquals(1, remaining.size());
+        assertEquals(300, remaining.get(0).amount());
+
+        // Bob's notice is unaffected; purge removes old ones only
+        assertEquals(1, env.sql.listNotices(bob).join().size());
+        assertEquals(1, env.sql.purgeNotices(NOW + 5).join());
+        assertEquals(0, env.sql.listNotices(bob).join().size());
+        assertEquals(1, env.sql.listNotices(alice).join().size());
+    }
+
+    @Test
+    void searchTokenDeduplicationPreservesOrder() {
+        String text = ItemCodec.deduplicateTokens(List.of("Purple Shulker Box", "diamond", "DIAMOND", "diamond", "sharpness 5"));
+        assertEquals("purple shulker box diamond sharpness 5", text);
     }
 }

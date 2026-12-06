@@ -6,9 +6,6 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.function.BiConsumer;
 import java.util.logging.Level;
 import me.skerik.justauction.Context;
@@ -18,12 +15,13 @@ import me.skerik.justauction.economy.Money;
 import me.skerik.justauction.gui.Bids;
 import me.skerik.justauction.gui.BrowseMenu;
 import me.skerik.justauction.gui.ClaimMenu;
+import me.skerik.justauction.gui.Dialogs;
+import me.skerik.justauction.gui.HistoryMenu;
 import me.skerik.justauction.gui.MyListingsMenu;
+import me.skerik.justauction.model.ListingFilter;
 import me.skerik.justauction.model.Sort;
-import me.skerik.justauction.model.Transaction;
 import me.skerik.justauction.service.SellHandler;
 import me.skerik.justauction.storage.ListingStore.CancelFailure;
-import me.skerik.justauction.util.ItemCodec;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
@@ -31,8 +29,6 @@ import org.bukkit.entity.Player;
 
 /** /ja and its subcommands (Brigadier). Aliases come from config.yml. */
 public final class JaCommand {
-
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
     private final JustAuctionPlugin plugin;
 
@@ -43,14 +39,22 @@ public final class JaCommand {
     public LiteralCommandNode<CommandSourceStack> build() {
         return Commands.literal("ja")
                 .requires(src -> src.getSender().hasPermission("justauction.use"))
-                .executes(c -> player(c, (ctx, p) -> BrowseMenu.open(ctx, p, 0, Sort.NEWEST, null)))
+                .executes(c -> player(c, BrowseMenu::open))
                 .then(Commands.literal("sell")
                         .requires(src -> src.getSender().hasPermission("justauction.sell"))
+                        .executes(c -> player(c, (ctx, p) -> {
+                            if (ctx.settings().dialogs()) Dialogs.sell(ctx, p, false, null);
+                            else p.sendMessage(ctx.messages().get("sell.usage"));
+                        }))
                         .then(Commands.argument("price", StringArgumentType.word())
                                 .executes(c -> player(c, (ctx, p) -> SellHandler.sell(ctx, p, StringArgumentType.getString(c, "price"))))))
                 .then(Commands.literal("auction")
                         .requires(src -> src.getSender().hasPermission("justauction.sell")
                                 && src.getSender().hasPermission("justauction.auction"))
+                        .executes(c -> player(c, (ctx, p) -> {
+                            if (ctx.settings().dialogs()) Dialogs.sell(ctx, p, true, null);
+                            else p.sendMessage(ctx.messages().get("sell.auction-usage"));
+                        }))
                         .then(Commands.argument("start", StringArgumentType.word())
                                 .executes(c -> player(c, (ctx, p) -> SellHandler.auction(ctx, p,
                                         StringArgumentType.getString(c, "start"), null)))
@@ -76,9 +80,10 @@ public final class JaCommand {
                 .then(Commands.literal("search")
                         .then(Commands.argument("text", StringArgumentType.greedyString())
                                 .executes(c -> player(c, (ctx, p) ->
-                                        BrowseMenu.open(ctx, p, 0, Sort.NEWEST, StringArgumentType.getString(c, "text"))))))
+                                        BrowseMenu.open(ctx, p, 0, Sort.NEWEST, ListingFilter.ALL,
+                                                StringArgumentType.getString(c, "text"))))))
                 .then(Commands.literal("history")
-                        .executes(c -> player(c, this::history)))
+                        .executes(c -> player(c, HistoryMenu::open)))
                 .then(Commands.literal("reload")
                         .requires(src -> src.getSender().hasPermission("justauction.admin"))
                         .executes(this::reload))
@@ -128,32 +133,6 @@ public final class JaCommand {
                 p.sendMessage(m.get(res.remaining() > 0 ? "claim.partial" : "claim.done",
                         Messages.text("count", Integer.toString(res.delivered())),
                         Messages.text("remaining", Integer.toString(res.remaining()))));
-            }
-        }, null));
-    }
-
-    private void history(Context ctx, Player p) {
-        Messages m = ctx.messages();
-        ctx.service.store().history(p.getUniqueId(), 10).whenComplete((list, err) -> ctx.scheduler.runForEntity(p, () -> {
-            if (err != null) {
-                ctx.log.log(Level.WARNING, "History failed", err);
-                p.sendMessage(m.get("error.generic"));
-                return;
-            }
-            if (list.isEmpty()) {
-                p.sendMessage(m.get("history.empty"));
-                return;
-            }
-            p.sendMessage(m.get("history.header"));
-            for (Transaction t : list) {
-                boolean sold = t.seller().equals(p.getUniqueId());
-                p.sendMessage(m.get(sold ? "history.sold" : "history.bought",
-                        Messages.text("time", TIME.format(Instant.ofEpochMilli(t.createdAt()))),
-                        Messages.text("item", ItemCodec.prettyMaterial(t.material())),
-                        Messages.text("amount", Integer.toString(t.amount())),
-                        Messages.text("price", ctx.economy.format(t.price())),
-                        Messages.text("earned", ctx.economy.format(t.price() - t.fee())),
-                        Messages.text("other", sold ? t.buyerName() : t.sellerName())));
             }
         }, null));
     }

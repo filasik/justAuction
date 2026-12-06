@@ -16,7 +16,10 @@ time:
   seconds: '{n}s'
 
 sell:
+  usage: '<prefix> <red>Usage: <white>/ja sell <price></white>'
+  auction-usage: '<prefix> <red>Usage: <white>/ja auction <start> [buyout]</white>'
   invalid-price: '<prefix> <red>"<input>" is not a valid price. Example: <white>/ja sell 1500</white>, <white>2.5k</white> or <white>1.2m</white>.'
+  creative-blocked: '<prefix> <red>You cannot list items while in Creative mode.'
   no-item: '<prefix> <red>Hold the item you want to sell in your main hand.'
   blacklisted: '<prefix> <red>This item cannot be sold on the auction house (<material>).'
   success: '<prefix> <green>Listed <white><amount>x <item></white> for <gold><price></gold> (listing #<id>). You receive <gold><net></gold> after the <percent>% fee. It stays up for <white><time></white>.'
@@ -63,7 +66,12 @@ claim:
   no-room: '<prefix> <red>Not enough room in your inventory.'
 
 claims:
-  join-notice: '<prefix> <yellow>You have <white><count></white> item(s) to collect: <white>/ja claim</white>'
+  join-notice: '<prefix> <yellow>You have <white><count></white> item(s) to collect: <click:run_command:''/ja claim''><aqua><underlined>/ja claim</underlined></aqua></click>'
+
+notices:
+  sold: '<prefix> <green>While you were away, you sold <white><count></white> item(s) for <gold><earned></gold>. <click:run_command:''/ja history''><aqua><underlined>/ja history</underlined></aqua></click>'
+  won: '<prefix> <green>You won <white><count></white> auction(s) while away! Collect them with <click:run_command:''/ja claim''><aqua><underlined>/ja claim</underlined></aqua></click>.'
+  outbid: '<prefix> <yellow>You were outbid on <white><count></white> auction(s) while away (<gold><refunded></gold> refunded).'
 
 expired:
   notice: '<prefix> <yellow><count> of your listings expired. Collect the items with <white>/ja claim</white>.'
@@ -87,12 +95,28 @@ update:
 gui:
   browse:
     title: '<dark_gray>Auction House'
+    title-paged: '<dark_gray>Auction House (<page>/<pages>)'
   mine:
     title: '<dark_gray>My listings'
   claims:
     title: '<dark_gray>Items to claim'
   confirm:
     title: '<dark_gray>Confirm purchase'
+  bid:
+    title: '<dark_gray>Place a bid'
+  history:
+    title: '<dark_gray>Transaction history (<page>/<pages>)'
+    empty-item: '<gray>No transactions yet'
+    empty-item-lore:
+      - '<!italic><gray>Completed sales and purchases appear here'
+  preview:
+    title: '<dark_gray>Contents: <item>'
+    empty-lore:
+      - ''
+      - '<!italic><gray>This container is empty'
+    info-lore:
+      - ''
+      - '<!italic><gray>Stacks inside: <white><count>'
   listing-lore:
     - ''
     - '<!italic><gray>Price: <gold><price>'
@@ -105,8 +129,17 @@ gui:
     - '<!italic><gray>Reason: <reason>'
     - ''
     - '<!italic><hint>'
-  bid:
-    title: '<dark_gray>Place a bid'
+  history-sold-lore:
+    - ''
+    - '<!italic><green>SOLD <dark_gray>| <gray><time>'
+    - '<!italic><gray>Buyer: <white><other>'
+    - '<!italic><gray>Price: <gold><price>'
+    - '<!italic><gray>Received: <gold><earned> <dark_gray>(fee <fee>)'
+  history-bought-lore:
+    - ''
+    - '<!italic><aqua>BOUGHT <dark_gray>| <gray><time>'
+    - '<!italic><gray>Seller: <white><other>'
+    - '<!italic><gray>Paid: <gold><price>'
   auction-lore:
     - ''
     - '<!italic><gray>Auction #<id>  <dark_gray>|  <gray><bids> bid(s)'
@@ -137,6 +170,10 @@ gui:
     cancel: '<red>Click to cancel and take it back'
     claim: '<yellow>Click to collect'
     confirm-item: '<gray>Check the item and price'
+    preview-browse: '<aqua>Right-click to inspect contents'
+    preview-click: '<aqua>Click item to inspect contents'
+    preview-history: '<aqua>Click to inspect contents'
+    preview-nested: '<!italic><aqua>Click to inspect nested container'
   reason:
     PURCHASE: '<green>Purchase'
     EXPIRED: '<gold>Listing expired'
@@ -148,6 +185,14 @@ gui:
     ENDING_SOON: 'Ending soon'
     PRICE_ASC: 'Price: low to high'
     PRICE_DESC: 'Price: high to low'
+  filter:
+    ALL: 'All listings'
+    FIXED: 'Fixed price'
+    AUCTION: 'Auctions'
+  history-filter:
+    ALL: 'All trades'
+    SOLD: 'Sold'
+    BOUGHT: 'Bought'
   button:
     prev: '<yellow>Previous page'
     prev-lore: []
@@ -157,6 +202,10 @@ gui:
     sort-lore:
       - '<!italic><gray>Now: <white><sort>'
       - '<!italic><yellow>Click to change'
+    filter: '<gold>Filter'
+    filter-lore:
+      - '<!italic><gray>Showing: <white><filter>'
+      - '<!italic><yellow>Click to change'
     mine: '<gold>My listings'
     mine-lore:
       - '<!italic><gray>See and cancel your own listings'
@@ -164,13 +213,36 @@ gui:
     claims-lore:
       - '<!italic><gray>Waiting: <white><count>'
       - '<!italic><yellow>Click to open'
+    history: '<gold>History'
+    history-lore:
+      - '<!italic><gray>Your completed sales and purchases'
+    history-filter: '<gold>Filter'
+    history-filter-lore:
+      - '<!italic><gray>Showing: <white><filter>'
+      - '<!italic><yellow>Click to change'
     page: '<white>Page <page>/<pages> <gray>(<total> listings)'
+    sell: '<green>Sell held item'
+    sell-lore:
+      - '<!italic><gray>List the item in your main hand'
+      - '<!italic><yellow>Left-click: <white>fixed price'
+      - '<!italic><yellow>Right-click: <white>timed auction'
+    sell-fixed: '<green>Sell held item'
+    sell-fixed-lore:
+      - '<!italic><gray>List the item in your main hand at a fixed price'
+    sell-auction: '<gold>Start auction'
+    sell-auction-lore:
+      - '<!italic><gray>Auction the item in your main hand'
     search: '<gold>Search'
     search-lore:
       - '<!italic><gray>Use <white>/ja search <text></white>'
+    search-dialog-lore:
+      - '<!italic><yellow>Click to search'
     search-active: '<red>Search: <white><search>'
     search-active-lore:
       - '<!italic><yellow>Click to clear the search'
+    search-active-dialog-lore:
+      - '<!italic><yellow>Left-click: <white>change search'
+      - '<!italic><yellow>Right-click: <white>clear search'
     back: '<yellow>Back'
     back-lore: []
     confirm: '<green>Buy'
@@ -185,9 +257,38 @@ gui:
     place-bid-lore:
       - '<!italic><gray>Minimum next bid: <gold><next>'
       - '<!italic><gray>For a higher bid use <white>/ja bid <id> <amount>'
+    custom-bid: '<aqua>Custom bid'
+    custom-bid-lore:
+      - '<!italic><gray>Enter any amount of <gold><next></gold> or more'
     buyout: '<gold>Buy it now for <buyout>'
     buyout-lore:
       - '<!italic><gray>Ends the auction immediately'
+
+dialog:
+  cancel: 'Cancel'
+  search:
+    title: '<gold>Search Auction House'
+    body: '<gray>Match item name, material, enchantments, or container contents. Leave empty to clear.'
+    input: '<white>Search text'
+    confirm: '<green>Search'
+  bid:
+    title: '<gold>Custom Bid'
+    body: '<gray>Auction #<id> — minimum bid: <gold><next></gold>'
+    buyout-hint: '<gray>Buyout price: <gold><buyout></gold> (bidding this or higher buys it immediately)'
+    input: '<white>Your bid (e.g. 500, 2.5k)'
+    confirm: '<green>Place bid'
+  sell:
+    title: '<gold>Sell Held Item'
+    body: '<gray>Stays listed for <white><time></white> · Sales fee: <white><percent>%</white>'
+    amount-input: '<white>Amount'
+    price-input: '<white>Total price (e.g. 500, 2.5k)'
+    confirm: '<green>List for sale'
+  auction:
+    title: '<gold>Start Timed Auction'
+    body: '<gray>Runs for <white><time></white> · Sales fee: <white><percent>%</white>'
+    start-input: '<white>Starting price (e.g. 100, 2.5k)'
+    buyout-input: '<white>Buyout price (optional)'
+    confirm: '<gold>Start auction'
 
 bid:
   success: '<prefix> <green>You are the top bidder on <white><amount>x <item></white> with <gold><bid></gold>. Auction #<id> ends in <white><time></white>.'

@@ -126,7 +126,7 @@ final class TestKit {
 
         @Override public CompletableFuture<java.util.Optional<me.skerik.justauction.model.Listing>> insert(NewListing l, int max) { return gate("insert", () -> delegate.insert(l, max)); }
         @Override public CompletableFuture<java.util.Optional<me.skerik.justauction.model.Listing>> get(long id) { return gate("get", () -> delegate.get(id)); }
-        @Override public CompletableFuture<me.skerik.justauction.model.Page<me.skerik.justauction.model.Listing>> browse(String s, UUID u, me.skerik.justauction.model.Sort so, long now, int o, int l) { return gate("browse", () -> delegate.browse(s, u, so, now, o, l)); }
+        @Override public CompletableFuture<me.skerik.justauction.model.Page<me.skerik.justauction.model.Listing>> browse(String s, UUID u, me.skerik.justauction.model.ListingKind k, me.skerik.justauction.model.Sort so, long now, int o, int l) { return gate("browse", () -> delegate.browse(s, u, k, so, now, o, l)); }
         @Override public CompletableFuture<java.util.List<me.skerik.justauction.model.Listing>> activeOf(UUID s) { return gate("activeOf", () -> delegate.activeOf(s)); }
         @Override public CompletableFuture<Boolean> reserve(long id, UUID b, long now) { return gate("reserve", () -> delegate.reserve(id, b, now)); }
         @Override public CompletableFuture<Boolean> setStage(long id, int stage) { return gate("setStage", () -> delegate.setStage(id, stage)); }
@@ -147,6 +147,12 @@ final class TestKit {
         @Override public CompletableFuture<java.util.Optional<me.skerik.justauction.model.Claim>> takeClaim(long id, UUID o) { return gate("takeClaim", () -> delegate.takeClaim(id, o)); }
         @Override public CompletableFuture<Integer> purgeClaims(long t) { return gate("purgeClaims", () -> delegate.purgeClaims(t)); }
         @Override public CompletableFuture<java.util.List<me.skerik.justauction.model.Transaction>> history(UUID p, int l) { return gate("history", () -> delegate.history(p, l)); }
+        @Override public CompletableFuture<me.skerik.justauction.model.Page<me.skerik.justauction.model.Transaction>> historyPage(UUID p, me.skerik.justauction.model.HistoryFilter f, int o, int l) { return gate("historyPage", () -> delegate.historyPage(p, f, o, l)); }
+        @Override public CompletableFuture<Integer> purgeHistory(long t) { return gate("purgeHistory", () -> delegate.purgeHistory(t)); }
+        @Override public CompletableFuture<Void> addNotice(UUID p, me.skerik.justauction.model.NoticeKind k, long a, long lid, long now) { return gate("addNotice", () -> delegate.addNotice(p, k, a, lid, now)); }
+        @Override public CompletableFuture<java.util.List<me.skerik.justauction.model.Notice>> listNotices(UUID p) { return gate("listNotices", () -> delegate.listNotices(p)); }
+        @Override public CompletableFuture<Integer> deleteNoticesUpTo(UUID p, long maxId) { return gate("deleteNoticesUpTo", () -> delegate.deleteNoticesUpTo(p, maxId)); }
+        @Override public CompletableFuture<Integer> purgeNotices(long t) { return gate("purgeNotices", () -> delegate.purgeNotices(t)); }
     }
 
     static final class Env implements AutoCloseable {

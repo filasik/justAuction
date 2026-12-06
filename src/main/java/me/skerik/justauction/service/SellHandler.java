@@ -15,9 +15,11 @@ import me.skerik.justauction.util.ItemCodec;
 import me.skerik.justauction.util.TimeFormat;
 import me.skerik.justauction.util.Ui;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.permissions.PermissionAttachmentInfo;
+import org.jspecify.annotations.Nullable;
 
 /** /ja sell: validates the held item, then runs the sell flow and reports the outcome. */
 public final class SellHandler {
@@ -28,57 +30,94 @@ public final class SellHandler {
     }
 
     public static void sell(Context ctx, Player player, String priceArg) {
-        start(ctx, player, ListingKind.FIXED, priceArg, null);
+        start(ctx, player, ListingKind.FIXED, priceArg, null, 0);
+    }
+
+    public static void sell(Context ctx, Player player, String priceArg, int requestedAmount) {
+        start(ctx, player, ListingKind.FIXED, priceArg, null, requestedAmount);
     }
 
     /** /ja auction: start a timed auction with an optional buyout price. */
-    public static void auction(Context ctx, Player player, String startArg, @org.jspecify.annotations.Nullable String buyoutArg) {
-        start(ctx, player, ListingKind.AUCTION, startArg, buyoutArg);
+    public static void auction(Context ctx, Player player, String startArg, @Nullable String buyoutArg) {
+        start(ctx, player, ListingKind.AUCTION, startArg, buyoutArg, 0);
     }
 
-    private static void start(Context ctx, Player player, ListingKind kind, String priceArg,
-                              @org.jspecify.annotations.Nullable String buyoutArg) {
+    public static void auction(Context ctx, Player player, String startArg, @Nullable String buyoutArg, int requestedAmount) {
+        start(ctx, player, ListingKind.AUCTION, startArg, buyoutArg, requestedAmount);
+    }
+
+    /**
+     * Checks permission, auction toggle, Creative guard, non-empty main hand and blacklist.
+     *
+     * @return a clone of the held stack when valid, or null after sending the failure message
+     */
+    public static @Nullable ItemStack validateForSell(Context ctx, Player player, boolean auction) {
         Messages m = ctx.messages();
-        if (!player.hasPermission("justauction.sell") || (kind == ListingKind.AUCTION && !player.hasPermission("justauction.auction"))) {
+        if (!player.hasPermission("justauction.sell") || (auction && !player.hasPermission("justauction.auction"))) {
             player.sendMessage(m.get("error.no-permission"));
-            return;
+            return null;
         }
-        long price;
-        Long buyout = null;
-        String badInput = priceArg;
-        try {
-            price = Money.parse(priceArg);
-            if (buyoutArg != null) {
-                badInput = buyoutArg;
-                buyout = Money.parse(buyoutArg);
-            }
-        } catch (NumberFormatException e) {
-            player.sendMessage(m.get("sell.invalid-price", Messages.text("input", badInput)));
-            return;
+        if (auction && !ctx.settings().service().auctionsEnabled()) {
+            player.sendMessage(m.get("sell.auctions-disabled"));
+            Ui.error(player, ctx.settings().sounds());
+            return null;
+        }
+        if (player.getGameMode() == GameMode.CREATIVE
+                && !ctx.settings().allowCreative()
+                && !player.hasPermission("justauction.bypass.creative")) {
+            player.sendMessage(m.get("sell.creative-blocked"));
+            Ui.error(player, ctx.settings().sounds());
+            return null;
         }
         ItemStack hand = player.getInventory().getItemInMainHand();
         if (hand.isEmpty()) {
             player.sendMessage(m.get("sell.no-item"));
             Ui.error(player, ctx.settings().sounds());
-            return;
+            return null;
         }
         Optional<String> blocked = ctx.blacklist().findBlocked(ItemCodec.node(hand));
         if (blocked.isPresent()) {
             player.sendMessage(m.get("sell.blacklisted", Messages.text("material", ItemCodec.prettyMaterial(blocked.get()))));
             Ui.error(player, ctx.settings().sounds());
+            return null;
+        }
+        return hand.clone();
+    }
+
+    private static void start(Context ctx, Player player, ListingKind kind, String priceArg,
+                              @Nullable String buyoutArg, int requestedAmount) {
+        Messages m = ctx.messages();
+        ItemStack handSnapshot = validateForSell(ctx, player, kind == ListingKind.AUCTION);
+        if (handSnapshot == null) return;
+
+        long price;
+        Long buyout = null;
+        String badInput = priceArg;
+        try {
+            price = Money.parse(priceArg);
+            if (buyoutArg != null && !buyoutArg.isBlank()) {
+                badInput = buyoutArg;
+                buyout = Money.parse(buyoutArg);
+            }
+        } catch (NumberFormatException e) {
+            player.sendMessage(m.get("sell.invalid-price", Messages.text("input", badInput)));
+            Ui.error(player, ctx.settings().sounds());
             return;
         }
+        int takeAmount = requestedAmount <= 0 ? handSnapshot.getAmount() : Math.min(requestedAmount, handSnapshot.getAmount());
+        boolean fullStack = requestedAmount <= 0 || takeAmount == handSnapshot.getAmount();
+        ItemStack listed = fullStack ? handSnapshot : handSnapshot.asQuantity(takeAmount);
+
         final Long buyoutPrice = buyout;
-        ItemStack snapshot = hand.clone();
-        SellRequest request = new SellRequest(player.getUniqueId(), player.getName(), ItemCodec.encode(snapshot),
-                snapshot.getType().name(), snapshot.getAmount(), ItemCodec.searchText(snapshot), price,
-                maxListings(ctx, player), new HandTaker(ctx, player, snapshot), kind, buyoutPrice);
+        SellRequest request = new SellRequest(player.getUniqueId(), player.getName(), ItemCodec.encode(listed),
+                listed.getType().name(), listed.getAmount(), ItemCodec.searchText(listed), price,
+                maxListings(ctx, player), new HandTaker(ctx, player, handSnapshot, listed, fullStack), kind, buyoutPrice);
         ctx.service.sell(request).whenComplete((result, err) -> ctx.scheduler.runForEntity(player, () -> {
             if (err != null) {
                 ctx.log.log(Level.SEVERE, "Sell flow failed", err);
                 player.sendMessage(m.get("error.generic"));
             } else {
-                report(ctx, player, snapshot, price, buyoutPrice, result);
+                report(ctx, player, listed, price, buyoutPrice, result);
             }
         }, null));
     }
@@ -150,18 +189,29 @@ public final class SellHandler {
     }
 
     /** Removes / returns the item in the seller's main hand, re-checking it is still the same stack. */
-    private record HandTaker(Context ctx, Player player, ItemStack snapshot) implements ItemTaker {
+    private record HandTaker(Context ctx, Player player, ItemStack expectedHand, ItemStack listed,
+                             boolean fullStack) implements ItemTaker {
 
         @Override
         public CompletableFuture<Boolean> take() {
             CompletableFuture<Boolean> f = new CompletableFuture<>();
             ctx.scheduler.runForEntity(player, () -> {
                 ItemStack now = player.getInventory().getItemInMainHand();
-                if (now.isEmpty() || !now.equals(snapshot)) {
+                if (fullStack) {
+                    if (now.isEmpty() || !now.equals(expectedHand)) {
+                        f.complete(false);
+                        return;
+                    }
+                    player.getInventory().setItemInMainHand(ItemStack.empty());
+                    f.complete(true);
+                    return;
+                }
+                if (now.isEmpty() || !now.isSimilar(expectedHand) || now.getAmount() < listed.getAmount()) {
                     f.complete(false);
                     return;
                 }
-                player.getInventory().setItemInMainHand(ItemStack.empty());
+                int remaining = now.getAmount() - listed.getAmount();
+                player.getInventory().setItemInMainHand(remaining <= 0 ? ItemStack.empty() : now.asQuantity(remaining));
                 f.complete(true);
             }, () -> f.complete(false));
             return f;
@@ -171,11 +221,11 @@ public final class SellHandler {
         public CompletableFuture<Boolean> restore() {
             CompletableFuture<Boolean> f = new CompletableFuture<>();
             ctx.scheduler.runForEntity(player, () -> {
-                if (!Inventories.canFit(player.getInventory(), snapshot)) {
+                if (!Inventories.canFit(player.getInventory(), listed)) {
                     f.complete(false);
                     return;
                 }
-                f.complete(player.getInventory().addItem(snapshot.clone()).isEmpty());
+                f.complete(player.getInventory().addItem(listed.clone()).isEmpty());
             }, () -> f.complete(false));
             return f;
         }

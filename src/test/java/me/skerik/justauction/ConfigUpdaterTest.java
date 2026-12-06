@@ -85,4 +85,28 @@ class ConfigUpdaterTest {
         assertEquals("auto", user.getString("economy.backend"));
         assertTrue(user.getBoolean("metrics"));
     }
+
+    @Test
+    void upgradeFromVersion3AddsDialogsCreativeGuardAndNotifications() throws Exception {
+        YamlConfiguration user = new YamlConfiguration();
+        user.loadFromString("""
+                config-version: 3
+                locale: cs
+                gui:
+                  click-cooldown-ms: 150
+                  refresh-ticks: 100
+                  sounds: false
+                """);
+        int added = ConfigUpdater.merge(user, bundled());
+        assertTrue(added >= 5);
+        assertEquals(4, user.getInt("config-version"));
+        assertEquals("cs", user.getString("locale"));
+        assertEquals(150, user.getLong("gui.click-cooldown-ms"));
+        assertFalse(user.getBoolean("gui.sounds", true));
+        assertFalse(user.getBoolean("gui.dialogs", true));
+        assertFalse(user.getBoolean("listing.allow-creative", true));
+        assertEquals(0, user.getInt("listing.history-retention-days", -1));
+        assertTrue(user.getBoolean("notifications.join-summary", false));
+        assertEquals(30, user.getInt("notifications.notice-retention-days", -1));
+    }
 }
