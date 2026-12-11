@@ -4,7 +4,7 @@
 No. JustAuction is Paper only: it uses `paper-plugin.yml`, Paper's plugin loader and Brigadier commands. Paper forks such as Purpur normally work but are not tested.
 
 **Does it work on Folia?**
-Not yet. The scheduling code is prepared for it, but there is no Folia build for 26.3 to test against, so it is marked as not supported.
+Not yet. The scheduling code is prepared for it, but there is no Folia build for 26.4 to test against, so it is marked as not supported.
 
 **Which economy plugins work?**
 Any plugin that registers an economy with Vault or VaultUnlocked: EssentialsX, CMI (through CMI Injector), and many others.

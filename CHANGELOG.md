@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- Change: support for Minecraft / Paper 26.4 (built against paper-api 26.4.build.64-alpha; `api-version: 26.4`)
+
 ## 1.2.0
 
 - New: container preview (`PreviewMenu`) — right-click a Shulker Box or Bundle in the browser / My Listings, or click the displayed item in the Confirm / Bid / History screens to inspect its contents read-only (supports nested containers)

@@ -10,7 +10,7 @@ JustAuction found Vault but no economy registered with it.
 
 ## The plugin does not load at all
 
-- Make sure the server is **Paper** 26.3 (not Spigot) and runs **Java 25**.
+- Make sure the server is **Paper** 26.4 (not Spigot) and runs **Java 25**.
 - Vault or VaultUnlocked is a required dependency. Without it, Paper refuses to load JustAuction and says so in the log.
 
 ## "Cannot open the database ... JustAuction is disabling itself"

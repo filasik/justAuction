@@ -50,7 +50,7 @@ Pevné ceny, aukce s příhozy, přehledné GUI a nákupy, které nemohou zdupli
 3. Drž předmět a zadej `/ja sell 500`. Ostatní otevřou trh příkazem `/ja`.
 4. Jazyk zpráv se mění v `config.yml`: `locale: cs`.
 
-**Požadavky:** Paper 26.3, Java 25, Vault ekonomika. U CMI musí být nainstalovaný jeho Vault most (CMI Injector), samotná ekonomika CMI se u Vaultu neregistruje.
+**Požadavky:** Paper 26.4, Java 25, Vault ekonomika. U CMI musí být nainstalovaný jeho Vault most (CMI Injector), samotná ekonomika CMI se u Vaultu neregistruje.
 
 ## Příkazy
 
@@ -60,7 +60,7 @@ Pevné ceny, aukce s příhozy, přehledné GUI a nákupy, které nemohou zdupli
 
 Oprávnění: `justauction.use`, `justauction.sell`, `justauction.auction`, `justauction.broadcast.receive` (všichni), `justauction.admin` (op), `justauction.limit.<n>` (max. počet nabídek), `justauction.bypass.limit`, `justauction.bypass.creative`.
 
-Folia zatím není podporována (pro 26.3 neexistuje build). MySQL je ověřené (testy i živý server); u MySQL 8+ se samopodepsaným certifikátem nastav `storage.mariadb.ssl-mode: trust`. Samotný MariaDB server zatím ověřený není.
+Folia zatím není podporována (pro 26.4 neexistuje build). MySQL je ověřené (testy i živý server); u MySQL 8+ se samopodepsaným certifikátem nastav `storage.mariadb.ssl-mode: trust`. Samotný MariaDB server zatím ověřený není.
 
 Aukce: `/ja auction 100 500` zahájí aukci s vyvolávací cenou 100 a okamžitým nákupem za 500. Příhoz se hráči strhne hned, při přehození se mu vrátí. Příhoz v posledních `anti-snipe-seconds` aukci prodlouží. Po konci dostane vítěz předmět a prodejce příhoz minus poplatek. Aukci s příhozy nelze zrušit.
 

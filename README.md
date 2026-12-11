@@ -7,7 +7,7 @@
 **A safe, fast auction house for Paper.**
 Fixed-price listings, timed auctions with bidding, a clean GUI, and sales that can never duplicate an item or lose money.
 
-[![Paper](https://img.shields.io/badge/Paper-26.3-1f6feb?style=flat-square)](https://papermc.io)
+[![Paper](https://img.shields.io/badge/Paper-26.4-1f6feb?style=flat-square)](https://papermc.io)
 [![Java](https://img.shields.io/badge/Java-25-e0a21a?style=flat-square)](https://adoptium.net)
 [![License](https://img.shields.io/badge/license-MIT-2ea043?style=flat-square)](LICENSE)
 [![Build](https://img.shields.io/github/actions/workflow/status/filasik/JustAuction/build.yml?style=flat-square&label=build)](https://github.com/filasik/JustAuction/actions)
@@ -57,7 +57,7 @@ Fixed-price listings, timed auctions with bidding, a clean GUI, and sales that c
 
 | | |
 |---|---|
-| Server | Paper **26.3** (Paper only) |
+| Server | Paper **26.4** (Paper only) |
 | Java | **25** |
 | Economy | Vault or VaultUnlocked **and** an economy plugin that registers with it |
 
@@ -183,7 +183,7 @@ Reserving is a single guarded database update, so a second buyer is turned away 
 ## Compatibility
 
 - **Spigot / Bukkit / Purpur forks:** Paper only (it uses `paper-plugin.yml`, Paper's plugin loader and Brigadier commands). Paper forks such as Purpur normally work but are not tested.
-- **Folia:** the code schedules through one abstraction, but Folia has no 26.3 build yet, so it is untested and disabled.
+- **Folia:** the code schedules through one abstraction, but Folia has no 26.4 build yet, so it is untested and disabled.
 - **MariaDB/MySQL:** tested against MySQL (unit tests and live server runs). MySQL 8+ with its default self-signed certificate needs `storage.mariadb.ssl-mode: trust`. A real MariaDB server is untested; SQLite remains the default.
 
 ## Building

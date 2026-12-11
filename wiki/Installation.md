@@ -4,7 +4,7 @@
 
 | | |
 | :--- | :--- |
-| Server | Paper **26.3**. Paper only: JustAuction uses `paper-plugin.yml`, Paper's plugin loader and Brigadier commands, so it does not load on Spigot or Bukkit. |
+| Server | Paper **26.4**. Paper only: JustAuction uses `paper-plugin.yml`, Paper's plugin loader and Brigadier commands, so it does not load on Spigot or Bukkit. |
 | Java | **25** |
 | Economy | **Vault** or **VaultUnlocked**, *and* an economy plugin that registers with it (EssentialsX, CMI, ...) |
 | Optional | **PlaceholderAPI** for [placeholders](Developer-API#placeholderapi) |
@@ -47,5 +47,5 @@ With `update-check: true` the plugin checks GitHub releases at startup and every
 ## Compatibility notes
 
 - **Purpur and other Paper forks** normally work but are not tested.
-- **Folia** is not supported yet (`folia-supported: false`). The code schedules everything through one abstraction, but there is no Folia build for 26.3 to test on.
+- **Folia** is not supported yet (`folia-supported: false`). The code schedules everything through one abstraction, but there is no Folia build for 26.4 to test on.
 - **MySQL / MariaDB:** tested against MySQL. See [Storage and Database](Storage-and-Database).

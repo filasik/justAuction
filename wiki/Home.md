@@ -12,7 +12,7 @@ JustAuction gives your server a GUI marketplace with **fixed-price listings** an
 
 | | |
 | :--- | :--- |
-| **Platform** | Paper `26.3` (Paper only) |
+| **Platform** | Paper `26.4` (Paper only) |
 | **Java** | 25 |
 | **Economy** | Vault or VaultUnlocked, plus an economy plugin that registers with it |
 | **Storage** | SQLite (default) or MariaDB / MySQL |
